@@ -149,7 +149,7 @@ def test_rolling_average_only_uses_last_n():
 def test_score_history_table_is_per_session_at_or_below_ten():
     sessions = [{"type": "writing", "date": f"2026-01-{d:02d}", "score": d} for d in range(1, 6)]
     history = progress.score_history_table(sessions, "writing")
-    assert history == [{"period": f"2026-01-{d:02d}", "score": d} for d in range(1, 6)]
+    assert history == [{"period": f"2026-01-{d:02d}", "score": d} for d in range(5, 0, -1)]
 
 
 def test_score_history_table_rolls_up_to_weeks_once_past_ten():
@@ -164,6 +164,7 @@ def test_score_history_table_rolls_up_to_weeks_once_past_ten():
     history = progress.score_history_table(sessions, "writing")
     assert len(history) == 2
     assert all("W" in row["period"] for row in history)
+    assert history[0]["period"] > history[1]["period"]  # newest first
 
 
 def test_weak_grammar_topics_sorted_descending_and_limited():
@@ -242,3 +243,21 @@ def test_chart_for_a_single_day_still_renders():
     assert chart["days"] == 1
     assert chart["lines"][0].startswith("0.8h ┤")
     assert chart["caption"] == "Hours studied, 01.11.2026 to 01.11.2026 (1 days)"
+
+
+def test_vocab_due_forecast_counts_today_tomorrow_and_day_after():
+    today = date(2026, 1, 10)
+    cards = [
+        {"state": "new", "due": None},
+        {"state": "review", "due": "2026-01-08"},  # overdue -> today
+        {"state": "review", "due": "2026-01-10"},
+        {"state": "review", "due": "2026-01-11"},
+        {"state": "review", "due": "2026-01-11"},
+        {"state": "review", "due": "2026-01-12"},
+        {"state": "review", "due": "2026-01-20"},
+    ]
+    assert progress.vocab_due_forecast(cards, today) == [
+        {"date": "2026-01-10", "count": 3},
+        {"date": "2026-01-11", "count": 2},
+        {"date": "2026-01-12", "count": 1},
+    ]

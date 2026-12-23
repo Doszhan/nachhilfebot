@@ -46,10 +46,18 @@ If it errors because no profile exists yet, tell the learner to run
    in learning = below that or not yet reviewed." Pull the numbers from the
    JSON, never hardcode 21/7 — the learner can change these via
    `/nachhilfe-config`.
+
+   Then add the review workload from `vocab_due_forecast` (three entries:
+   today, tomorrow, the day after): "Words to practise: today <count>,
+   tomorrow <count>, day after tomorrow <count>" (dates in day.month.year).
+   Today also includes new and overdue cards; later days only the cards
+   falling due on exactly that day.
 6. **Reading** — `reading.average_last_5` (as a %), then the table from
    `reading.history` (each row is either a single date, a week, or a
    month — the `period` field already tells you which; just label the
-   column "Date/Week/Month" generically as "Period").
+   column "Date/Week/Month" generically as "Period"). Every history table
+   (reading, writing, grammar, translation, dialog) is already sorted newest
+   first: keep the JSON order.
 7. **Writing** — same shape as reading, using `writing.average_last_5` and
    `writing.history` (score out of 10, per `RUBRIC.md` at the plugin root).
 8. **Grammar** — `grammar.average_last_5`, `grammar.history`, and

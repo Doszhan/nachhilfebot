@@ -115,6 +115,7 @@ def cmd_status(args: argparse.Namespace) -> None:
         "vocab_mastery": progress.mastery_breakdown(
             vocab["cards"], thresholds["very_good_stability_days"], thresholds["good_stability_days"]
         ),
+        "vocab_due_forecast": progress.vocab_due_forecast(vocab["cards"], today),
         "mastery_thresholds": thresholds,
         "reading": {
             "average_last_5": progress.rolling_average(sessions, "reading", 5),

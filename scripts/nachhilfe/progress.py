@@ -219,6 +219,27 @@ def mastery_breakdown(cards: list[dict], very_good_days: float, good_days: float
     return counts
 
 
+def vocab_due_forecast(cards: list[dict], today: date, days: int = 3) -> list[dict]:
+    """Cards to practise on `today` and the following days.
+
+    Today counts new cards plus everything due today or overdue (the same rule
+    as `vocab-due`); every later day counts only the cards that fall due
+    exactly on it.
+    """
+    forecast = []
+    for offset in range(days):
+        day = today + timedelta(days=offset)
+        count = 0
+        for c in cards:
+            due = _parse_date(c["due"]) if c.get("due") else None
+            if offset == 0:
+                count += c.get("state") == "new" or (due is not None and due <= day)
+            else:
+                count += due == day
+        forecast.append({"date": day.isoformat(), "count": count})
+    return forecast
+
+
 def discipline_scores(sessions: list[dict], session_type: str) -> list[dict]:
     filtered = [s for s in sessions if s.get("type") == session_type and s.get("score") is not None]
     return sorted(filtered, key=lambda s: s["date"])
@@ -234,10 +255,11 @@ def rolling_average(sessions: list[dict], session_type: str, n: int = 5) -> floa
 
 def score_history_table(sessions: list[dict], session_type: str) -> list[dict]:
     """Per-session scores if <=10 sessions logged; weekly once past that;
-    monthly once the weekly table itself would grow past ~40 points."""
+    monthly once the weekly table itself would grow past ~40 points.
+    Newest first."""
     scored = discipline_scores(sessions, session_type)
     if len(scored) <= 10:
-        return [{"period": s["date"], "score": s["score"]} for s in scored]
+        return [{"period": s["date"], "score": s["score"]} for s in reversed(scored)]
 
     monthly = len(scored) > 40
 
@@ -251,7 +273,7 @@ def score_history_table(sessions: list[dict], session_type: str) -> list[dict]:
     for s in scored:
         buckets[bucket_key(_parse_date(s["date"]))].append(s["score"])
 
-    return [{"period": k, "score": sum(v) / len(v)} for k, v in sorted(buckets.items())]
+    return [{"period": k, "score": sum(v) / len(v)} for k, v in sorted(buckets.items(), reverse=True)]
 
 
 def weak_grammar_topics(mistake_counts: dict, limit: int = 5) -> list[list]:
