@@ -70,11 +70,22 @@ If it errors because no profile exists yet, tell the learner to run
 10. **Dialog** — same shape as translation, using `dialog.average_last_5`
    and `dialog.history` (score out of 10, the average of the per-answer
    grades of `/nachhilfe-dialog`).
+11. **Speaking** — from `speaking` (voice practice done with an outside
+   assistant via `/nachhilfe-speaking-external`; it has no score). If
+   `sessions` is 0, say that no speaking sessions are logged yet. Otherwise
+   show: sessions and total minutes, words practised, sentences (of which
+   `own_sentences` made by the learner), and `accepted_share` (% of the
+   learner's own sentences that needed no correction). Then the most frequent
+   mistake types (`top_errors`, with counts), the sentence templates used more
+   than once (`top_frames`, only if there are any) and a small table from
+   `recent` (date, minutes, words, sentences). Keep the JSON order (newest
+   first). Speaking minutes are already part of the study hours, streak and
+   session tables above.
 
 If a discipline has no sessions yet (`average_last_5` is `null`, `history`
 is empty), say so plainly rather than showing an empty table.
 
-11. **Available commands** — end every `/nachhilfe-status` report with a
+12. **Available commands** — end every `/nachhilfe-status` report with a
    list of all plugin commands and a one-line description of each:
 
    - `/nachhilfe-init` — set up or reconfigure a learner profile (native
@@ -96,5 +107,8 @@ is empty), say so plainly rather than showing an empty table.
    - `/nachhilfe-dialog` — practise real-life conversations: the bot plays
      a random everyday situation, you answer short and direct, each answer
      graded out of 10.
+   - `/nachhilfe-speaking-external` — voice practice with ChatGPT: five
+     words from your deck and a prompt to paste in; afterwards the report
+     (your sentences, corrections, mistakes, minutes) is imported here.
    - `/nachhilfe-config` — view or change settings (hours per level
      transition, FSRS mastery thresholds).

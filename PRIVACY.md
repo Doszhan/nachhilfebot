@@ -16,6 +16,11 @@ translate session your typed answers are kept in the session file until you
 finish it; they are then deleted and only the score, mistake tags and
 per-word hit/miss counts remain. A dialog session stores no conversation text
 at all, only the situation title, the grade of each answer and the mistake tags.
+A speaking session (`/nachhilfe-speaking-external`) keeps the sentences you
+made and their corrected versions, mistake types and minutes, so you can
+review your typical mistakes later; no audio is ever recorded or stored. The
+plugin never contacts the voice assistant: you copy the prompt (which contains
+only the planned vocabulary words) and paste the report back yourself.
 
 Delete the `nachhilfe/` folder to delete all of your data. Uninstalling the
 plugin never touches it.

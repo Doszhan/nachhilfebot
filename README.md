@@ -63,6 +63,7 @@ To install from a local clone instead of GitHub, pass its path:
 | `/nachhilfe-grammar` | Practice a random topic at your level, or your weakest topic by mistake count. |
 | `/nachhilfe-translate` | Translate sentences from your native language into the target language. The plugin picks the words and grammar topics you fail most; code validates the sentences, matches your answers against the required words and caps the grade it can give. Every sentence is graded 0-10, the session score is the average. |
 | `/nachhilfe-dialog` | Real-life conversation practice with no fixed scenarios: the bot invents a fresh everyday situation and its characters every time (nudged by a random area of life, never repeating a recent one), plays the other person and speaks first. You answer short and direct and may ask questions too; sometimes something unexpected happens. Each answer is corrected right away and graded 0-10 from three sub-scores. |
+| `/nachhilfe-speaking-external` | Voice practice with an outside assistant such as ChatGPT voice, with the progress kept here. The plugin picks five words (weak ones, words never practised aloud, a mix of nouns and verbs) and writes the exact prompt to paste into the assistant: for each word you build two sentences, the assistant corrects them and adds two new sentences of its own with the word, and you drill all of them aloud (slowly, at natural speed, from memory) to build a list of reusable sentence patterns; a recall round closes the session. Afterwards you paste back the assistant's JSON report; the plugin checks it, saves the words, your sentences and their corrections, the mistake types and the minutes (which count toward your study hours), and shows them in `/nachhilfe-status`. Speaking never changes a card's review schedule. |
 | `/nachhilfe-config` | Edit hour-per-level-transition estimates or FSRS mastery thresholds. |
 
 If a bare `/nachhilfe-init` doesn't resolve on your Claude Code version,
@@ -92,6 +93,8 @@ missing) data; there's no cross-directory memory by design.
     translate-session.json            # the open translate session (deleted when it is finished)
     dialog.json                        # titles of the situations you played lately (so they don't repeat)
     dialog-session.json                 # the open dialog: situation title, surprise plan, grades (deleted when finished)
+    speaking.json                        # voice practice: your sentences, corrections, mistake types, minutes per session
+    speaking-plan.json                    # the planned words of the next voice session (deleted when its report is imported)
     reading.json / writing.json     # rubric version + topics already used
     grammar.json                     # grammar topic taxonomy + mistake counts
     level-hours.json                  # hours needed per CEFR transition (editable)
@@ -109,7 +112,9 @@ retaining potentially sensitive writing long-term. Translate sessions keep
 your typed answers only while the session is open; `translate-finish` deletes
 them and keeps just the score, the mistake tags and per-word hit/miss counts.
 Dialog sessions never store what you or the bot said, only the situation, the
-grade of each answer and the mistake tags.
+grade of each answer and the mistake tags. Speaking sessions are different on
+purpose: your own sentences and their corrections are kept (that is what lets
+you review your typical mistakes and templates later), but never any audio.
 
 ## Privacy
 

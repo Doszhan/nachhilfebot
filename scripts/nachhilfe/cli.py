@@ -18,7 +18,7 @@ import uuid
 from datetime import date, datetime
 from pathlib import Path
 
-from . import db, dialog, progress, retry, translate, vocab as vocab_cards
+from . import db, dialog, progress, retry, speaking, translate, vocab as vocab_cards
 from .fsrs import Card, RATING_NAMES
 from .fsrs import review as fsrs_review
 
@@ -138,6 +138,7 @@ def cmd_status(args: argparse.Namespace) -> None:
             "average_last_5": progress.rolling_average(sessions, "dialog", 5),
             "history": progress.score_history_table(sessions, "dialog"),
         },
+        "speaking": speaking.status_summary(db.load_optional(SPEAKING_DB, _SPEAKING_DEFAULT, lang)),
     }
     _print(report)
 
@@ -947,6 +948,133 @@ def cmd_dialog_finish(args: argparse.Namespace) -> None:
     )
 
 
+# ----------------------------------------------------------------- speaking
+
+SPEAKING_DB = "speaking"
+SPEAKING_PLAN = "speaking-plan"
+_SPEAKING_DEFAULT = {"schema_version": 1, "sessions": []}
+
+
+def _speaking_view(lang: str, plan: dict, resumed: bool) -> dict:
+    profile = db.load_db("profile", lang)
+    return {
+        "resumed": resumed,
+        "session_id": plan["session_id"],
+        "created": plan["created"],
+        "level": profile["current_level"],
+        "words": plan["words"],
+        "finish_keyword": speaking.FINISH_KEYWORD,
+        "help_keyword": speaking.HELP_KEYWORD,
+        "report_keyword": speaking.REPORT_KEYWORD,
+        "prompt": speaking.build_prompt(plan, profile["current_level"]),
+    }
+
+
+def _open_speaking_plan(lang: str) -> dict:
+    plan = db.load_optional(SPEAKING_PLAN, {}, lang)
+    if not plan:
+        raise SystemExit("No speaking session is planned. Run speaking-plan first.")
+    return plan
+
+
+def cmd_speaking_plan(args: argparse.Namespace) -> None:
+    """Pick the words for one voice-practice session and build the prompt for the assistant."""
+    lang = args.lang or db.active_language()
+    existing = db.load_optional(SPEAKING_PLAN, {}, lang)
+    if existing and not args.new:
+        _print(_speaking_view(lang, existing, resumed=True))
+        return
+    vocab = db.load_db("vocab", lang)
+    data = db.load_optional(SPEAKING_DB, _SPEAKING_DEFAULT, lang)
+    try:
+        plan = speaking.build_plan(vocab["cards"], data, date.today(), random.Random(args.seed), args.count)
+    except ValueError as err:
+        raise SystemExit(str(err))
+    db.save_db(SPEAKING_PLAN, plan, lang)
+    _print(_speaking_view(lang, plan, resumed=False))
+
+
+def cmd_speaking_swap(args: argparse.Namespace) -> None:
+    """Replace one planned word with the next-best one (or with `--to`)."""
+    lang = args.lang or db.active_language()
+    plan = _open_speaking_plan(lang)
+    vocab = db.load_db("vocab", lang)
+    data = db.load_optional(SPEAKING_DB, _SPEAKING_DEFAULT, lang)
+    index = next((i for i, w in enumerate(plan["words"]) if w["card_id"] == args.card_id), None)
+    if index is None:
+        raise SystemExit(f"Card {args.card_id} is not in the planned session.")
+    if args.to:
+        card = _find_card(vocab, args.to)
+        if any(w["card_id"] == card["id"] for w in plan["words"]):
+            raise SystemExit(f"Card {card['id']} is already in the planned session.")
+        entry = speaking.plan_entry(card, data)
+    else:
+        try:
+            entry = speaking.replacement(
+                vocab["cards"], data, plan, args.card_id, date.today(), random.Random(args.seed)
+            )
+        except ValueError as err:
+            raise SystemExit(str(err))
+    plan["words"][index] = entry
+    db.save_db(SPEAKING_PLAN, plan, lang)
+    _print(_speaking_view(lang, plan, resumed=True))
+
+
+def cmd_speaking_import(args: argparse.Namespace) -> None:
+    """Check (and, without --dry-run, save) the report pasted back from the assistant."""
+    lang = args.lang or db.active_language()
+    plan = _open_speaking_plan(lang)
+    text = _read_stdin_or(args.json, "report")
+    report, problem = speaking.parse_report(text)
+    errors: list[str] = [problem] if problem else []
+    warnings: list[str] = []
+    clean = None
+    if report is not None:
+        clean, errors, warnings = speaking.validate_report(report, plan)
+
+    minutes = args.minutes if args.minutes is not None else (clean or {}).get("minutes_estimate")
+    if clean is not None and minutes is None:
+        errors = [*errors, "No minutes: the report has no minutes_estimate. Pass --minutes <N>."]
+    if minutes is not None and not 0 < minutes <= speaking.MAX_MINUTES:
+        errors = [*errors, f"Minutes must be between 1 and {speaking.MAX_MINUTES}."]
+    minutes = round(minutes) if minutes else None
+
+    data = db.load_optional(SPEAKING_DB, _SPEAKING_DEFAULT, lang)
+    if any(s["session_id"] == plan["session_id"] for s in data["sessions"]):
+        errors = [*errors, f"Session {plan['session_id']} was already imported."]
+
+    ok = clean is not None and not errors
+    summary = speaking.session_summary(clean) if clean is not None else None
+    if args.dry_run or not ok:
+        if not args.dry_run:
+            raise SystemExit("Not imported:\n- " + "\n- ".join(errors))
+        _print({"ok": ok, "errors": errors, "warnings": warnings, "minutes": minutes, "summary": summary})
+        return
+
+    session_date = args.date or date.today().isoformat()
+    data["sessions"].append(
+        {
+            "session_id": plan["session_id"],
+            "date": session_date,
+            "minutes": minutes,
+            "words": clean["words"],
+            "not_practised": clean["not_practised"],
+        }
+    )
+    db.save_db(SPEAKING_DB, data, lang)
+    logged = _append_session(lang, "speaking", minutes, None, "speaking-external", [], session_date)
+    db.delete_db(SPEAKING_PLAN, lang)
+    _print(
+        {
+            "ok": True,
+            "session": logged,
+            "warnings": warnings,
+            "summary": summary,
+            "totals": speaking.status_summary(data),
+        }
+    )
+
+
 def cmd_config_get(args: argparse.Namespace) -> None:
     lang = args.lang or db.active_language()
     _print(db.load_db(args.file, lang))
@@ -1070,7 +1198,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("session-log", help="log a completed session")
     p.add_argument("--lang")
     p.add_argument(
-        "--type", required=True, choices=["vocab", "writing", "reading", "grammar", "translate", "dialog"]
+        "--type", required=True,
+        choices=["vocab", "writing", "reading", "grammar", "translate", "dialog", "speaking"],
     )
     p.add_argument("--minutes", type=int, required=True)
     p.add_argument("--score", type=float)
@@ -1185,6 +1314,34 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--minutes", type=int, required=True)
     p.add_argument("--allow-partial", action="store_true")
     p.set_defaults(func=cmd_dialog_finish)
+
+    p = sub.add_parser(
+        "speaking-plan",
+        help="pick words for a voice session with an outside assistant and build its prompt",
+    )
+    p.add_argument("--lang")
+    p.add_argument("--count", type=int, default=speaking.DEFAULT_COUNT)
+    p.add_argument("--seed", type=int)
+    p.add_argument("--new", action="store_true", help="discard the open plan and pick new words")
+    p.set_defaults(func=cmd_speaking_plan)
+
+    p = sub.add_parser("speaking-swap", help="replace one planned word with another")
+    p.add_argument("--lang")
+    p.add_argument("--card-id", required=True, help="the planned word to replace")
+    p.add_argument("--to", help="card id of the word to use instead; default: the next-best word")
+    p.add_argument("--seed", type=int)
+    p.set_defaults(func=cmd_speaking_swap)
+
+    p = sub.add_parser(
+        "speaking-import",
+        help="check and save the report pasted back from the assistant (JSON on stdin)",
+    )
+    p.add_argument("--lang")
+    p.add_argument("--json", help="the report text; read from stdin when omitted")
+    p.add_argument("--minutes", type=int, help="practice time; overrides the assistant's estimate")
+    p.add_argument("--date", help="YYYY-MM-DD, if the practice was on another day")
+    p.add_argument("--dry-run", action="store_true", help="only validate and summarise, save nothing")
+    p.set_defaults(func=cmd_speaking_import)
 
     p = sub.add_parser("config-get", help="read a config file")
     p.add_argument("--lang")
