@@ -360,7 +360,7 @@ def test_the_prompt_wording_is_pinned():
     assert "Помоги" not in prompt
     assert speaking.SENTENCES_PER_WORD == 2 and speaking.MODEL_SENTENCES == 2
     assert "I make 2 sentences with it" in prompt
-    assert "give me 2 NEW sentences of your own" in prompt
+    assert "ONE AT A TIME, never two at once" in prompt and "NEW sentence number 1 of your own" in prompt
     assert "\n5. Name" not in prompt and "variation" not in prompt
     assert "FOR EACH WORD:\n1. " in prompt and "\n4. Drill" in prompt
     # the same plan always gives the same text
@@ -383,3 +383,11 @@ def test_recall_on_sentences_becomes_the_words_worst_recall():
     report["words"][0]["recall"] = "ok"  # an explicit word-level value wins
     clean, _, _ = speaking.validate_report(report, plan)
     assert clean["words"][0]["recall"] == "ok"
+
+
+def test_the_prompt_asks_for_german_with_english_only_as_a_single_translation():
+    plan = speaking.build_plan(ALL, {"sessions": []}, TODAY, random.Random(3), 5)
+    prompt = speaking.build_prompt(plan, "B1")
+    assert "speak ONLY German" in prompt and "ONCE right after that sentence" in prompt
+    assert "Explanations in English" not in prompt and "short English line" not in prompt
+    assert "explanation in German" in prompt

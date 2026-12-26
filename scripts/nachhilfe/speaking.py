@@ -262,25 +262,32 @@ def build_prompt(plan: dict, level: str) -> str:
     lines += [
         "",
         "FOR EACH WORD:",
-        "1. Say the German word once, clearly, with its English meaning. Then stay silent.",
+        "1. Say the German word once, clearly, in German only. Then stay silent.",
         f"2. I make {SENTENCES_PER_WORD} sentences with it. Do NOT interrupt, correct or comment while I speak. "
         f"You wait until I say \"{FINISH_KEYWORD}\". If I say \"{HELP_KEYWORD}\", give me ONE simple sample "
         "sentence with the word, then stay silent again so I can build my own on it.",
-        f"3. After \"{FINISH_KEYWORD}\": go through my sentences one by one. Say my sentence, then your corrected "
-        "version in German (keep my idea and my words, change as little as possible), plus one short English line "
-        "on why. Check the article, plural, \"sich\", preposition and case of the word as written above. "
-        "If the word cannot be used correctly in my sentence or context, tell me and ask for a new sentence; "
-        f"never force it. Then give me {MODEL_SENTENCES} NEW sentences of your own with the word: natural everyday "
-        "German at my level, in different situations from mine, each with its English translation, so I learn "
-        "to use the word in sentences I did not make myself.",
-        f"4. Drill: I say every sentence (my corrected ones and your {MODEL_SENTENCES}) {REPETITIONS} times: "
-        "slowly, at natural speed, then from memory without hearing you first. Listen, and tell me briefly if a "
-        "sound or word was unclear (a hint only). Do not move on until I have done all repetitions.",
+        f"3. After \"{FINISH_KEYWORD}\": work through the sentences ONE AT A TIME, never two at once. For my first "
+        "sentence: say it, then your corrected version in German (keep my idea and my words, change as little as "
+        "possible), then one short explanation in German of what was wrong and why, then the English translation of the "
+        "corrected sentence, once. Check the article, plural, \"sich\", preposition and case "
+        "of the word as written above. If the word cannot be used correctly in my sentence or context, tell me and "
+        "ask for a new sentence; never force it. Then STOP and drill this one sentence (step 4). Only after the drill "
+        "is finished, go to my next sentence and do the same. When all my sentences are done, give me NEW sentence "
+        f"number 1 of your own with the word (natural everyday German at my level, in a different situation from "
+        "mine, then its English translation, once), drill it, and only then give me the next one. "
+        f"You give {MODEL_SENTENCES} of them in total, so I learn to use the word in sentences I did not make myself.",
+        f"4. Drill (for the ONE sentence you are on): I say it {REPETITIONS} times: slowly, at natural speed, then "
+        "from memory without hearing you first. Listen, and tell me briefly, in German, if a sound or word was unclear (a hint "
+        "only). Do not move on to the next sentence until I have done all repetitions of this one.",
         "",
-        "AFTER THE LAST WORD - recall round: for each word, say the English meaning of one of the sentences we "
+        "AFTER THE LAST WORD - recall round: for each word, say the English translation of one of the sentences we "
         "drilled; I say the German sentence from memory. Tell me whether it was ok, hesitated or failed.",
         "",
-        "STYLE: simple, clear German at a slow-to-normal pace. Explanations in English, short. No small talk.",
+        "LANGUAGE: speak ONLY German to me, in simple, clear B1 German at a slow-to-normal pace. All explanations, "
+        "comments, hints and instructions are in German and short. English is allowed in exactly one place: the "
+        "English translation of a sentence, said ONCE right after that sentence (once for each corrected sentence "
+        "of mine and once for each of yours). The only other use is the English translation as the cue in the "
+        "recall round. No other English, no explanations in English, no small talk.",
         "",
         f"WHEN I TYPE \"{REPORT_KEYWORD}\" in text chat after the practice: reply with ONLY one JSON code block, "
         "no other text, in exactly this format (one entry for EVERY sentence, in order: first the ones I made, "

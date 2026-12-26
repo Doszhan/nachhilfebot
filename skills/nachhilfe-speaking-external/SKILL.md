@@ -96,13 +96,15 @@ SPEAKING_REPORT_END
   sentences by status (accepted / corrected / word_not_usable / model_used),
   repetitions, the most frequent error types, the recall results, and any
   `warnings` (for example a word that was not found in its sentence: mention
-  it neutrally, it can be an inflected form). Then ask for the practice time:
-  "ChatGPT estimates {minutes} minutes. Is that right, or what was the real
-  time?" and wait for the answer.
+  it neutrally, it can be an inflected form). **Do not ask the learner to
+  confirm the minutes**: take the assistant's `minutes_estimate` as it is (the
+  learner asked for this) and go straight to step 6 in the same reply. Only if
+  the report has no `minutes_estimate` (`minutes` is `null`), ask once for the
+  practice time. If the learner states real minutes themselves, use those.
 
 ## 6. Save
 
-Same command without `--dry-run`, with the confirmed minutes (and `--date
+Same command without `--dry-run`, with the minutes from the report, or the learner's own figure if they gave one (and `--date
 YYYY-MM-DD` only if the practice was on another day):
 
 ```bash
